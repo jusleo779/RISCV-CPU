@@ -145,12 +145,12 @@ module cpu_top#( //use other modules to send specific instructions to provide th
     //Branch Operations Mux
     reg comparsion;
     //funct3 dependent outputs
-    parameter BEQ = 3'b000;
-    parameter BNE = 3'b001;
-    parameter BLT = 3'b100; 
-    parameter BGE = 3'b101;
-    parameter BLTU = 3'b110;
-    parameter BGEU = 3'b111;
+    localparam BEQ = 3'b000;
+    localparam BNE = 3'b001;
+    localparam BLT = 3'b100; 
+    localparam BGE = 3'b101;
+    localparam BLTU = 3'b110;
+    localparam BGEU = 3'b111;
     //comparsion output dependent on funct3
     always@(*)begin
         case(id_ex_funct3)
