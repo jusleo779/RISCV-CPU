@@ -16,11 +16,11 @@ module cpu_fpga_top(
             clk_div <= ~clk_div; //makes it 50 Mhz clk by changing the clk based on posedge clk
     end
 
-    wire clk_50;
+    //wire clk_50;
     //makes it a distributable clk that has less variation in the delay
-    BUFG bufg_inst (.I(clk_div), .O(clk_50)); //primitive built into Vivado
+    //BUFG bufg_inst (.I(clk_div), .O(clk_50)); //primitive built into Vivado
 
-    cpu_top#(.test_file("test_compute.hex")) dut(.clk(clk_50), .reset(reset), .switches(switches), .led_reg(led_reg), .halted(halted));
+    cpu_top#(.test_file("test_compute.hex")) dut(.clk(clk), .reset(reset), .switches(switches), .led_reg(led_reg), .halted(halted));
 
 endmodule
 

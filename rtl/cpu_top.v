@@ -61,7 +61,7 @@ module cpu_top#( //use other modules to send specific instructions to provide th
 //Instruction Fetch Stage
 
     // Program Counter
-    reg [31:0] pc = 32'b0; //holds address of current instruction
+    reg [31:0] pc = 32'b0; // holds address of current instruction in imem
 
 
     // Instruction memory: word-addressed, 32-bit wide
@@ -88,10 +88,10 @@ module cpu_top#( //use other modules to send specific instructions to provide th
     // Decode stub — pull out fields, don't act on them yet
     // set bit locations by architecture (R-Type)
     wire [6:0] opcode = if_id_instr[6:0];
-    wire [4:0] rd     = if_id_instr[11:7];
+    wire [4:0] rd     = if_id_instr[11:7];  // register number
     wire [2:0] funct3 = if_id_instr[14:12];
-    wire [4:0] rs1    = if_id_instr[19:15];
-    wire [4:0] rs2    = if_id_instr[24:20];
+    wire [4:0] rs1    = if_id_instr[19:15]; // register number
+    wire [4:0] rs2    = if_id_instr[24:20]; // register number
     wire [6:0] funct7 = if_id_instr[31:25];
 
     //Immediate values
@@ -204,6 +204,16 @@ module cpu_top#( //use other modules to send specific instructions to provide th
             dmem_rdata <= 32'd0;
         end
         else begin
+            //Load
+            if(id_ex_opcode == 7'b0000011)begin
+                if(result[31])begin
+                    if(result[2])
+                        dmem_rdata <= {{28{1'b0}}, switches[3:0]};
+                end
+                else    
+                    dmem_rdata <= dmem[result[11:2]];        // data memory Load
+            end
+            //Store
             if(id_ex_opcode == 7'b0100011)begin
                 if(result[31])begin
                     if(!result[2])
@@ -211,14 +221,6 @@ module cpu_top#( //use other modules to send specific instructions to provide th
                 end                                         // I must forward the right led pattern 
                 else    
                     dmem[result[11:2]] <= fwd_b_ex_mem;     // store copy for rs2 to memory
-            end
-            if(id_ex_opcode == 7'b0000011)begin
-                if(result[31])begin
-                    if(result[2])
-                        dmem_rdata <= {{28{1'b0}}, switches[3:0]};
-                end
-                else    
-                    dmem_rdata <= dmem[result[11:2]];        // data memory load
             end
         end
     end
