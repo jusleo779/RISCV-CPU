@@ -47,7 +47,7 @@ module cpu_top#( //use other modules to send specific instructions to provide th
     reg[31:0] ex_mem_data2;
     reg[4:0] ex_mem_rd;
     reg[31:0] ex_mem_imm_u;
-    reg [31:0] ex_mem_pc;
+    reg [31:0] ex_mem_pc_plus4;
 
     // Memory / Write Back
     reg[31:0] mem_wb_wb_data;
@@ -230,7 +230,7 @@ module cpu_top#( //use other modules to send specific instructions to provide th
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 //Memory Stage
 
-    assign wb_data = (ex_mem_opcode == 7'b1101111 || ex_mem_opcode == 7'b1100111)? (ex_mem_pc + 4) : // JAL / JALR 
+    assign wb_data = (ex_mem_opcode == 7'b1101111 || ex_mem_opcode == 7'b1100111)? ex_mem_pc_plus4 : // JAL / JALR 
                      (ex_mem_opcode == 7'b0000011)? dmem_rdata : //bypasses alu since it's unneccessary
                      (ex_mem_opcode == 7'b0110111)? ex_mem_imm_u : ex_mem_result; //LUI bypasses alu also
     
@@ -372,7 +372,7 @@ module cpu_top#( //use other modules to send specific instructions to provide th
             ex_mem_data2 <= 32'd0;
             ex_mem_rd <= 5'd0;
             ex_mem_imm_u <= 32'd0;
-            ex_mem_pc <= 32'd0;
+            ex_mem_pc_plus4 <= 32'd0;
             ex_mem_opcode <= 7'd0;
         end
         else begin
@@ -381,8 +381,8 @@ module cpu_top#( //use other modules to send specific instructions to provide th
             ex_mem_data2 <= fwd_b_ex_mem;
             ex_mem_rd <= id_ex_rd;
             ex_mem_imm_u <= id_ex_imm_u;
-            ex_mem_pc <= id_ex_pc;
             ex_mem_opcode <= id_ex_opcode;
+            ex_mem_pc_plus4 <= id_ex_pc + 4;
         end
     end
 
