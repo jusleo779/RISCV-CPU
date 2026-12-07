@@ -66,30 +66,57 @@ module cpu_top#( //use other modules to send specific instructions to provide th
 
     // Instruction memory: word-addressed, 32-bit wide
     reg [31:0] imem [0: 2**(addr_bits - 2) - 1]; // instances of imem(an array) that holds 32 bits
-    wire [31:0] instr;
 
     // data memory
     reg [31:0] dmem[0: 2**(addr_bits - 2) - 1];
     
+    `ifdef ASIC //asic implementation ROM
+        reg  [31:0] instr;   // driven by the always @(*) ROM
+        always_comb begin //SV format but only for ASIC to read the ROM on first run 
+                          // with always@(*) it won't read first variable which caused iverilog issues
+            case(pc[addr_bits - 1: 2]) 
+                0: instr = 32'h800000b7;
+                1: instr = 32'h0040a103;
+                2: instr = 32'h00f17113;
+                3: instr = 32'hff810193;
+                4: instr = 32'h41d1d213;
+                5: instr = 32'h01d1d293;
+                6: instr = 32'h00522333;
+                7: instr = 32'h00530333;
+                8: instr = 32'h0001c663;
+                9: instr = 32'h00330333;
+                10: instr = 32'h00c0006f;
+                11: instr = 32'h40330333;
+                12: instr = 32'hfff30313;
+                13: instr = 32'h0060a023;
+                14: instr = 32'hfcdff06f;
+                default: instr = 32'h00000013;   // nop (addi x0, x0, 0): slot 15 is unused padding
+            endcase
+        end
+    `else 
+        //before simulation (IF- Instruction Fetch) 
+        // Load the same program image into BOTH memories.
+        // imem: the CPU fetches instructions from here.
+        // dmem: the image also holds data (constants, tables) that no store
+        //       instruction ever writes. Loads read dmem, so without this
+        //       those loads would return X in simulation.
 
-    //before simulation (IF- Instruction Fetch)
-    // Load the same program image into BOTH memories.
-    // imem: the CPU fetches instructions from here.
-    // dmem: the image also holds data (constants, tables) that no store
-    //       instruction ever writes. Loads read dmem, so without this
-    //       those loads would return X in simulation.
-    initial begin
-    `ifdef SYNTHESIS //loads hex file alone since in same folder on Vivado
-            $readmemh(test_file, imem); // fills array from the start from hex file
-            $readmemh(test_file, dmem); // same as sim, so board and sim start with identical dmem
+        wire [31:0] instr;   // driven by the assign
+        initial begin // doesn't work on ASIC implementation due to intial block
+        `ifdef SYNTHESIS //loads hex file alone since in same folder on Vivado
+                $readmemh(test_file, imem); // fills array from the start from hex file
+                $readmemh(test_file, dmem); // same as sim, so board and sim start with identical dmem
 
-     `else  // loads specific file path to get to the right hex file 
-            $readmemh({hex_dir, test_file}, imem);  // Icarus runs from rtl/
-            $readmemh({hex_dir, test_file}, dmem);  // image's .rodata/.data are placed by the linker, never stored; lw reads dmem
-     `endif
-    end
+        `else  // loads specific file path to get to the right hex file 
+                $readmemh({hex_dir, test_file}, imem);  // Icarus runs from rtl/
+                $readmemh({hex_dir, test_file}, dmem);  // image's .rodata/.data are placed by the linker, never stored; lw reads dmem
+        `endif
+        end    
+        assign instr = imem[pc[addr_bits - 1:2]]; //memory of instructions that is held at the address in pc      
+    `endif
 
-    assign instr = imem[pc[addr_bits - 1:2]]; //memory of instructions that is held at the address in pc
+
+
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Instruction Decode Stage
@@ -427,7 +454,6 @@ module cpu_top#( //use other modules to send specific instructions to provide th
             mem_wb_rd <= ex_mem_rd;
         end
     end
-
 
 endmodule
 
