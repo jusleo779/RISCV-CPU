@@ -25,3 +25,4 @@ rtl/*.vvp
 arch-test/work/
 arch-test/hex/
 *:Zone.Identifier
+obj_dir/
