@@ -9,7 +9,9 @@ class hello_test extends uvm_test;
     
 
     task run_phase(uvm_phase phase);
-        phase.raise_objection(this);  // stops the run phase from ending until it's done
+        phase.raise_objection(this);  // stops the run phase from ending until it's done 
+                                      // if raise_objection is missing, everything after a wait gets cut off
+        #100;
         `uvm_info("HELLO", "Hello from my first UVM test", UVM_LOW) // (ID = "HELLO", Message, Verbosity: level; prints if at or below the cutoff, default UVM_MEDIUM)
         phase.drop_objection(this);   // tells UVM this test is done; the run phase can end
     endtask : run_phase
