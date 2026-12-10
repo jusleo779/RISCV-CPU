@@ -5,6 +5,7 @@ import uvm_pkg::*;
 `include "cpu_seq.svh"     // uses cpu_trans
 `include "cpu_driver.svh"  // uses cpu_trans
 `include "cpu_monitor.svh"
+`include "cpu_scoreboard.svh"
 `include "hello_test.svh"  // uses cpu_sequencer, cpu_driver, cpu_seq"
 
 module hello_top();

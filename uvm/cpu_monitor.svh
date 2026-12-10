@@ -15,10 +15,15 @@ class cpu_monitor extends uvm_monitor;
     task run_phase(uvm_phase phase);
         cpu_trans t;
         forever begin
-            repeat (10) @(posedge hello_top.halt);         // program finished and drain pipeline
+            wait (hello_top.reset == 1);                   // a new program is being set up
+            wait (hello_top.reset == 0);                   // ...and released
+            wait (hello_top.halt == 1);                    // program finished 
+            `uvm_info("MON", "saw halt rise", UVM_LOW)                     
+            repeat (10) @(posedge hello_top.clk)           // drain pipeline
             t = cpu_trans::type_id::create("t");
             t.act_regs = hello_top.dut.m1.registers;       // copy all 32 at once
             ap.write(t);                                   // send the snapshot
+            `uvm_info("MON", "snapshot sent", UVM_LOW)
         end
     endtask : run_phase
 endclass : cpu_monitor

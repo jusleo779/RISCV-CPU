@@ -10,16 +10,20 @@ class hello_test extends uvm_test;
     cpu_sequencer sqr;
     cpu_driver    drv;
     cpu_monitor mon;
+    cpu_scoreboard scb;
 
     function void build_phase(uvm_phase phase); //creates the sequencer and driver under the test
         super.build_phase(phase);
         sqr = cpu_sequencer::type_id::create("sqr", this);
         drv = cpu_driver::type_id::create("drv", this);
         mon = cpu_monitor::type_id::create("mon", this);
+        scb = cpu_scoreboard::type_id::create("scb", this);
     endfunction : build_phase
 
     function void connect_phase(uvm_phase phase); //connects the driver's port to the sequencer
         drv.seq_item_port.connect(sqr.seq_item_export);
+        drv.ap.connect(scb.exp_fifo.analysis_export);   // expected → exp inbox
+        mon.ap.connect(scb.act_fifo.analysis_export);   // actual   → act inbox
     endfunction : connect_phase
 
     task run_phase(uvm_phase phase);

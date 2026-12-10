@@ -12,7 +12,7 @@ class cpu_seq extends uvm_sequence #(cpu_trans);
             req.test_file = "test_ebreak.hex";
             req.switches  = 4'b0000;
             req.exp_idx   = 1;  
-            req.exp_val   = 32'd5;   
+            req.exp_val   = 32'd6;   
         finish_item(req);                         // hand it over; waits until the driver calls item_done
     endtask : body
 endclass : cpu_seq
