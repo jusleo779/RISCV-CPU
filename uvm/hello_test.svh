@@ -12,6 +12,7 @@ class hello_test extends uvm_test;
         phase.raise_objection(this);  // stops the run phase from ending until it's done 
                                       // if raise_objection is missing, everything after a wait gets cut off
         #10;
+        $readmemh("../selftest/test_ebreak.hex", hello_top.dut.imem);
         hello_top.reset = 0;
 
         fork 
