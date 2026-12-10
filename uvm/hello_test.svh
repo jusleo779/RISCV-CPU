@@ -13,8 +13,18 @@ class hello_test extends uvm_test;
                                       // if raise_objection is missing, everything after a wait gets cut off
         #10;
         hello_top.reset = 0;
-        wait(hello_top.halt == 1);
-        `uvm_info("halted", "halted successful", UVM_LOW) // (ID = "halted", Message, Verbosity: level; prints if at or below the cutoff, default UVM_MEDIUM)
+
+        fork 
+            begin
+            #1000;
+            `uvm_fatal("TIMEOUT", "halt never came")
+            end
+            begin
+            wait(hello_top.halt == 1);
+            `uvm_info("halted", "halted successful", UVM_LOW) // (ID = "halted", Message, Verbosity: level; prints if at or below the cutoff, default UVM_MEDIUM)
+            end
+        join_any
+        disable fork;
         phase.drop_objection(this);   // tells UVM this test is done; the run phase can end
     endtask : run_phase
 
