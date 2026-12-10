@@ -12,11 +12,13 @@ class hello_test extends uvm_test;
         phase.raise_objection(this);  // stops the run phase from ending until it's done 
                                       // if raise_objection is missing, everything after a wait gets cut off
         #10;
+        //setup the sentinel values / read the hex files
         $readmemh("../selftest/test_ebreak.hex", hello_top.dut.imem);
         hello_top.dut.m1.registers = '{default: 32'hDEADBEEF};
         hello_top.dut.m1.registers[0] = 32'h0;
         hello_top.dut.dmem = '{default: 32'hDEADBEEF};
         $readmemh("../selftest/test_ebreak.hex", hello_top.dut.dmem);
+
         hello_top.reset = 0;
 
         fork 

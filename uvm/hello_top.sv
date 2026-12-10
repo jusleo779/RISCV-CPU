@@ -1,9 +1,10 @@
 `timescale 1ns/1ps 
 import uvm_pkg::*;
 `include "uvm_macros.svh"
-`include "cpu_trans.svh"
-`include "cpu_driver.svh"
-`include "hello_test.svh"
+`include "cpu_trans.svh"   // used by everything below
+`include "cpu_seq.svh"     // uses cpu_trans
+`include "cpu_driver.svh"  // uses cpu_trans
+`include "hello_test.svh"  // uses cpu_sequencer, cpu_driver, cpu_seq"
 
 module hello_top();
     logic clk = 0;
