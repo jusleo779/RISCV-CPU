@@ -1,15 +1,18 @@
 class cpu_driver extends uvm_driver #(cpu_trans);
     `uvm_component_utils(cpu_driver)
+    uvm_analysis_port #(cpu_trans) ap;
     
   // Driver: runs each transaction on the CPU (reset, fill, load, switches, release)
   //         and waits until it halts or times out. Does NOT check results (scoreboard does).
     function new(string name = "cpu_driver", uvm_component parent = null);
         super.new(name, parent);
+        ap = new("ap", this);
     endfunction : new
 
     task run_phase(uvm_phase phase);
     forever begin
         seq_item_port.get_next_item(req);              // wait for a transaction
+        ap.write(req);                                 // send expected value to scoreboard
         
         //req is a handle: a variable that points to one cpu_trans object, the filled-in form you're working on right now.
         // req.test_file, req.switches and so on read that object's values.
