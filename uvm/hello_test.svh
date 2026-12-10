@@ -9,11 +9,13 @@ class hello_test extends uvm_test;
     
     cpu_sequencer sqr;
     cpu_driver    drv;
+    cpu_monitor mon;
 
     function void build_phase(uvm_phase phase); //creates the sequencer and driver under the test
         super.build_phase(phase);
         sqr = cpu_sequencer::type_id::create("sqr", this);
         drv = cpu_driver::type_id::create("drv", this);
+        mon = cpu_monitor::type_id::create("mon", this);
     endfunction : build_phase
 
     function void connect_phase(uvm_phase phase); //connects the driver's port to the sequencer

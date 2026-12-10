@@ -1,0 +1,24 @@
+class cpu_monitor extends uvm_monitor;
+    `uvm_component_utils(cpu_monitor)
+
+    uvm_analysis_port #(cpu_trans) ap;   // broadcasts snapshots to whoever listens
+
+    function new(string name = "cpu_monitor", uvm_component parent = null);
+        super.new(name, parent);
+    endfunction : new
+
+    function void build_phase(uvm_phase phase);
+        super.build_phase(phase);
+        ap = new("ap", this);            // ports use new(), not the factory
+    endfunction : build_phase
+
+    task run_phase(uvm_phase phase);
+        cpu_trans t;
+        forever begin
+            repeat (10) @(posedge hello_top.halt);         // program finished and drain pipeline
+            t = cpu_trans::type_id::create("t");
+            t.act_regs = hello_top.dut.m1.registers;       // copy all 32 at once
+            ap.write(t);                                   // send the snapshot
+        end
+    endtask : run_phase
+endclass : cpu_monitor

@@ -7,6 +7,7 @@ class cpu_trans extends uvm_sequence_item; //transaction class
     logic [3:0] switches;
     int          exp_idx;   // which register to check
     logic [31:0] exp_val;   // what it should be
+    logic [31:0] act_regs [0:31];   // filled by the monitor: what the CPU actually had
 
     function new(string name = "cpu_trans");
         super.new(name);

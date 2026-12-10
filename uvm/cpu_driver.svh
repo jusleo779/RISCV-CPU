@@ -33,6 +33,7 @@ class cpu_driver extends uvm_driver #(cpu_trans);
             end
             begin
                 wait(hello_top.halt == 1);
+                repeat (12) @(posedge hello_top.clk);
                 `uvm_info("halted", "halted successful", UVM_LOW)
             end
         join_any
