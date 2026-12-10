@@ -26,4 +26,12 @@ class cpu_scoreboard extends uvm_scoreboard;
             end
         end
     endtask : run_phase
+
+    function void report_phase(uvm_phase phase);
+        if (countP + countF == 0)begin
+            `uvm_error("COUNT", "no checks ran: monitor or scoreboard never got a pair")
+        end else begin
+            `uvm_info("COUNT", $sformatf("PASS COUNT: %0d, FAILED COUNT: %0d", countP, countF), UVM_LOW)
+        end
+    endfunction : report_phase
 endclass : cpu_scoreboard
