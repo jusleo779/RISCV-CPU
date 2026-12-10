@@ -7,33 +7,25 @@ class hello_test extends uvm_test;
         super.new(name, parent);   // passes name and parent up to uvm_test so it records them                                      
     endfunction : new
     
+    cpu_sequencer sqr;
+    cpu_driver    drv;
+
+    function void build_phase(uvm_phase phase); //creates the sequencer and driver under the test
+        super.build_phase(phase);
+        sqr = cpu_sequencer::type_id::create("sqr", this);
+        drv = cpu_driver::type_id::create("drv", this);
+    endfunction : build_phase
+
+    function void connect_phase(uvm_phase phase); //connects the driver's port to the sequencer
+        drv.seq_item_port.connect(sqr.seq_item_export);
+    endfunction : connect_phase
 
     task run_phase(uvm_phase phase);
-        phase.raise_objection(this);  // stops the run phase from ending until it's done 
-                                      // if raise_objection is missing, everything after a wait gets cut off
-        #10;
-        //setup the sentinel values / read the hex files
-        $readmemh("../selftest/test_ebreak.hex", hello_top.dut.imem);
-        hello_top.dut.m1.registers = '{default: 32'hDEADBEEF};
-        hello_top.dut.m1.registers[0] = 32'h0;
-        hello_top.dut.dmem = '{default: 32'hDEADBEEF};
-        $readmemh("../selftest/test_ebreak.hex", hello_top.dut.dmem);
-
-        hello_top.reset = 0;
-
-        fork 
-            begin
-            #1000;
-            `uvm_fatal("TIMEOUT", "halt never came")
-            end
-            begin
-            wait(hello_top.halt == 1);
-            `uvm_info("FILL", $sformatf("x5 = %h", hello_top.dut.m1.registers[5]), UVM_LOW)
-            `uvm_info("halted", "halted successful", UVM_LOW) // (ID = "halted", Message, Verbosity: level; prints if at or below the cutoff, default UVM_MEDIUM)
-            end
-        join_any
-        disable fork;
-        phase.drop_objection(this);   // tells UVM this test is done; the run phase can end
+        cpu_seq seq;
+        phase.raise_objection(this);
+        seq = cpu_seq::type_id::create("seq");
+        seq.start(sqr);                 // runs seq.body() on the sequencer; returns when the driver is done
+        phase.drop_objection(this);
     endtask : run_phase
 
 
