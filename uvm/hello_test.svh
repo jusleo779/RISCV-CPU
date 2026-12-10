@@ -16,6 +16,7 @@ class hello_test extends uvm_test;
         hello_top.dut.m1.registers = '{default: 32'hDEADBEEF};
         hello_top.dut.m1.registers[0] = 32'h0;
         hello_top.dut.dmem = '{default: 32'hDEADBEEF};
+        $readmemh("../selftest/test_ebreak.hex", hello_top.dut.dmem);
         hello_top.reset = 0;
 
         fork 
