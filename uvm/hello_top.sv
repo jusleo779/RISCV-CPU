@@ -2,6 +2,7 @@
 import uvm_pkg::*;
 `include "uvm_macros.svh"
 `include "cpu_trans.svh"
+`include "cpu_driver.svh"
 `include "hello_test.svh"
 
 module hello_top();
@@ -15,7 +16,6 @@ module hello_top();
 
     cpu_top dut (.clk(clk), .reset(reset), .switches(sw[3:0]), .led_reg(led), .halted(halt));
     initial begin
-        
         run_test();
     end
     
