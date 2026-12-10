@@ -1,7 +1,7 @@
 class cpu_trans extends uvm_sequence_item; //transaction class
     `uvm_object_utils(cpu_trans)
 
-    //the transaction only holds the values from the sequence
+    //the transaction only holds the values from the sequence (lists of which programs with which values)
     string hex_dir;
     string test_file;
     logic [3:0] switches;
@@ -12,5 +12,6 @@ class cpu_trans extends uvm_sequence_item; //transaction class
         super.new(name);
     endfunction : new
     
-
 endclass : cpu_trans
+
+typedef uvm_sequencer #(cpu_trans) cpu_sequencer; //passes transactions from the sequence to the driver
