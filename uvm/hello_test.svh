@@ -13,6 +13,9 @@ class hello_test extends uvm_test;
                                       // if raise_objection is missing, everything after a wait gets cut off
         #10;
         $readmemh("../selftest/test_ebreak.hex", hello_top.dut.imem);
+        hello_top.dut.m1.registers = '{default: 32'hDEADBEEF};
+        hello_top.dut.m1.registers[0] = 32'h0;
+        hello_top.dut.dmem = '{default: 32'hDEADBEEF};
         hello_top.reset = 0;
 
         fork 
@@ -22,6 +25,7 @@ class hello_test extends uvm_test;
             end
             begin
             wait(hello_top.halt == 1);
+            `uvm_info("FILL", $sformatf("x5 = %h", hello_top.dut.m1.registers[5]), UVM_LOW)
             `uvm_info("halted", "halted successful", UVM_LOW) // (ID = "halted", Message, Verbosity: level; prints if at or below the cutoff, default UVM_MEDIUM)
             end
         join_any
