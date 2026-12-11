@@ -17,16 +17,20 @@ class cpu_driver extends uvm_driver #(cpu_trans);
         //req is a handle: a variable that points to one cpu_trans object, the filled-in form you're working on right now.
         // req.test_file, req.switches and so on read that object's values.
 
-        hello_top.reset = 1;                          
-        #10;                                           // wait a cycle
+        @(negedge hello_top.clk);
+        hello_top.reset = 1;     
+
+        repeat (2) @(posedge hello_top.clk);                                        
 
         hello_top.dut.m1.registers = '{default: 32'hDEADBEEF};
-        hello_top.dut.m1.registers[0] = 32'h0;
+        hello_top.dut.m1.registers[0] = 32'h0;  
+
+        @(negedge hello_top.clk);
         hello_top.dut.dmem = '{default: 32'hDEADBEEF};
         $readmemh({req.hex_dir, req.test_file}, hello_top.dut.dmem);   
         $readmemh({req.hex_dir, req.test_file}, hello_top.dut.imem);   
-        hello_top.sw = req.switches;                   
-
+        hello_top.sw = req.switches;     
+        
         hello_top.reset = 0;                           // release: the program runs
 
         fork
