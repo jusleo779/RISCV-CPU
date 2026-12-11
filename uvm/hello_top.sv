@@ -3,6 +3,7 @@ import uvm_pkg::*;
 `include "uvm_macros.svh"
 `include "cpu_trans.svh"   // used by everything below
 `include "cpu_seq.svh"     // uses cpu_trans
+`include "cpu_rand_seq.svh"
 `include "cpu_driver.svh"  // uses cpu_trans
 `include "cpu_monitor.svh"
 `include "cpu_scoreboard.svh"
@@ -14,6 +15,7 @@ module hello_top();
     logic [3:0] sw = 4'b0000;
     logic [3:0] led;
     logic halt;  
+    logic rand_mode;
     
     always #5 clk = ~clk;
 

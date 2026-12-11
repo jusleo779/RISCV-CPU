@@ -12,6 +12,7 @@ class cpu_driver extends uvm_driver #(cpu_trans);
     task run_phase(uvm_phase phase);
     forever begin
         seq_item_port.get_next_item(req);              // wait for a transaction
+        
         ap.write(req);                                 // send expected value to scoreboard
         
         //req is a handle: a variable that points to one cpu_trans object, the filled-in form you're working on right now.
@@ -30,21 +31,28 @@ class cpu_driver extends uvm_driver #(cpu_trans);
         $readmemh({req.hex_dir, req.test_file}, hello_top.dut.dmem);   
         $readmemh({req.hex_dir, req.test_file}, hello_top.dut.imem);   
         hello_top.sw = req.switches;     
-        
+        hello_top.rand_mode = (req.kind == RAND_SW);
+
         hello_top.reset = 0;                           // release: the program runs
 
-        fork
-            begin
-                #400000;
-                `uvm_fatal("TIMEOUT", "halt never came")
-            end
-            begin
-                wait(hello_top.halt == 1);
-                repeat (12) @(posedge hello_top.clk);
-                `uvm_info("halted", "halted successful", UVM_LOW)
-            end
-        join_any
-        disable fork;
+        if (req.kind == RAND_SW) begin
+            repeat (32) @(posedge hello_top.clk);
+            `uvm_info("RAND_SW", "fixed wait done", UVM_LOW)
+        end
+        else begin
+            fork
+                begin
+                    #400000;
+                    `uvm_fatal("TIMEOUT", "halt never came")
+                end
+                begin
+                    wait(hello_top.halt == 1);
+                    repeat (12) @(posedge hello_top.clk);
+                    `uvm_info("ARCH", "halted successful", UVM_LOW)
+                end
+            join_any
+            disable fork;
+        end
 
         seq_item_port.item_done();                     // done, ready for the next one
     end
