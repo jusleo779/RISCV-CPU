@@ -8,6 +8,7 @@ class cpu_scoreboard extends uvm_scoreboard;
         super.new(name, parent);
         exp_fifo = new("exp_fifo", this);
         act_fifo = new("act_fifo", this);
+        sw_cg = new();
     endfunction : new
 
     function logic [3:0] predict_leds(logic [3:0] s);
@@ -18,6 +19,10 @@ class cpu_scoreboard extends uvm_scoreboard;
         end
     endfunction
 
+    covergroup sw_cg with function sample(logic [3:0] s); //used to count if each value was used atleast once
+        coverpoint s;               // 4 bits → 16 automatic bins
+    endgroup
+
     int countP = 0;
     int countF = 0;
     task run_phase(uvm_phase phase);
@@ -26,6 +31,7 @@ class cpu_scoreboard extends uvm_scoreboard;
             exp_fifo.get(exp);                                      // waits until the driver has sent one
             act_fifo.get(act);                                      // waits until the monitor has sent one
             if(exp.kind == RAND_SW)begin
+                sw_cg.sample(exp.switches);
                 if(act.act_leds == predict_leds(exp.switches))begin
                     countP += 1;
                     `uvm_info("PASS", $sformatf("switches = %b, leds = %b, expected %b", exp.switches, act.act_leds, predict_leds(exp.switches[3:0])), UVM_LOW)
@@ -51,5 +57,6 @@ class cpu_scoreboard extends uvm_scoreboard;
         end else begin
             `uvm_info("COUNT", $sformatf("PASS COUNT: %0d, FAILED COUNT: %0d", countP, countF), UVM_LOW)
         end
+        `uvm_info("COV",$sformatf("SW coverage: %0.1f%%",sw_cg.get_coverage()), UVM_LOW)
     endfunction : report_phase
 endclass : cpu_scoreboard

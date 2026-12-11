@@ -20,6 +20,9 @@ module hello_top();
     always #5 clk = ~clk;
 
     cpu_top#(.addr_bits(18)) dut(.clk(clk), .reset(reset), .switches(sw[3:0]), .led_reg(led), .halted(halt));
+
+    assert property (@(posedge clk) reset |=> !halt)
+        else `uvm_error("SVA", "halted not cleared after reset");
     initial begin
         run_test();
     end
