@@ -17,7 +17,7 @@ module hello_top();
     
     always #5 clk = ~clk;
 
-    cpu_top dut (.clk(clk), .reset(reset), .switches(sw[3:0]), .led_reg(led), .halted(halt));
+    cpu_top#(.addr_bits(18)) dut(.clk(clk), .reset(reset), .switches(sw[3:0]), .led_reg(led), .halted(halt));
     initial begin
         run_test();
     end

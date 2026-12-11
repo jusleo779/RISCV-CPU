@@ -31,7 +31,7 @@ class cpu_driver extends uvm_driver #(cpu_trans);
 
         fork
             begin
-                #1000;
+                #400000;
                 `uvm_fatal("TIMEOUT", "halt never came")
             end
             begin
