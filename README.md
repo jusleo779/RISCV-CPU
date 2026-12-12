@@ -12,8 +12,9 @@ Fully pipelined RV32I core with forwarding and flushing. Verified in simulation 
 | Pipeline | 5-stage, full forwarding, no load-use stall |
 | Clock | 50 MHz on Arty A7-100T (WNS 2.694 ns) |
 | Hardware | Memory-mapped switches and LEDs; `test_compute` validated on board (all 16 switch settings) |
-| Tests | 19 directed tests (`make test`) + 39 ACT4 arch-tests, all passing |
+| Tests | 19 directed tests (`make test`) + 39 ACT4 [arch-test documentation](arch-test/README.md) + [UVM testbench documentation](uvm/README.md) (3 arch + 100 constrained-random, 103 checks), all passing |
 | Resources | 1650 (2.6%) LUTs, 388 (<1%) FFs, 556 (3%) LUTRAM |
+
 
 ## Instructions Implemented
 
@@ -246,23 +247,11 @@ Chart worked out by hand from the RV32I spec, not from simulation output. Verifi
 
 All 39 RV32I tests pass (Nov 26, 2026, commit `669a905`)
 Not covered: ecall, ebreak, misaligned access.
+A break experiemnt(`sltu` / `sltiu` broken) caused exactly the 2 predicted failure; the other 37 still passed.
+Details, how the test check themselves, and how to run them: [arch-test documentation](arch-test/README.md)
 
-The CPU passes the arch-test suite (ACTs, Architectural Certification Tests) from RISC-V International, run with the ACT4 framework and ported to this core in `arch-test/`.
 
-ACT4 checks itself by first doing the instruction under test, then a load of the right answer. The right answer was computed by Sail, the reference model, when the test was built, and stored in the program's data before it ran. We then compare if both are equal to each other using `beq`. If the check passes it skips `jal` and two `.word`s and continues to the next check. If it fails it will jump to the failure code, which reads the two `.word`s: the address of the check it failed on and a pointer to a description of the failed test.
-
-We know if the test passed for real by purposefully breaking the CPU to check for failure. When a test is unable to fail, it can cause a false pass. For example, breaking `sltu` and `sltiu` by changing the comparison to `a < (b + 5)` caused exactly the 2 predicted failures (`I-sltu-00`, `I-sltiu-00`); the other 37 still passed. The second check (done for `I-add-00`) we need to do is comparing the amount of checks in the program compared to my run's amount of skipped checks. 392 checks in the program, 392 skipped in the run. When we see the skips and checks are the same we know every check ran and passed. For `I-add-00`, we also compared to our predictions by calculating and comparing the cycle count of the answer. When our predictions were different, we had to check the program for skipped test cases.
-
-```bash
-# 1. Build the 39 ELFs (needs riscv-arch-test cloned to ~/projects, plus Sail and the RISC-V toolchain)
-cd ~/projects/riscv-arch-test
-make CONFIG_FILES=~/projects/riscv-cpu/arch-test/picorv32-rv32imc/test_config.yaml EXTENSIONS=I DEBUG=True WORKDIR=~/projects/riscv-cpu/arch-test/work
-
-# 2. Run all 39 (from the riscv-cpu repo root)
-cd ~/projects/riscv-cpu
-chmod +x arch-test/run_arch.sh   # once
-./arch-test/run_arch.sh
-```
+### UVM
 
 ## Scope
 
@@ -275,6 +264,6 @@ The loads and stores are not trapped when working with addresses that are not na
 Hardware validation covers `test_io_loop` (switches → LEDs) and `test_compute`, where shifts, a signed compare, and a signed branch determine the LED output; all 16 switch settings were checked against a hand-derived chart.
 
 Still open:
-- RTL-to-GDSII flow (Cadence/Synopsys) on the frozen RTL
+
 - `imem` conversion to block RAM, deferred while resource usage stays low
 
