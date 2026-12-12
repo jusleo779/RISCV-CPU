@@ -184,6 +184,10 @@ make test
 - GTKWave for waveform inspection
 - xPack `riscv-none-elf-gcc` for assembling test programs
 - Vivado for synthesis, implementation, and bitstream generation
+- [riscv-arch-test](https://github.com/riscv-non-isa/riscv-arch-test) (RISC-V International), ACT4 framework, `act4` branch at commit `58f1bbb38`, builds the self-checking arch-test programs as ELF files
+- Sail, a reference model, for computing expected answers in arch-test
+- Verilator 5.055 (devel) for compiling and running the UVM testbench (needs `z3` installed for `randomize()`)
+- Accellera UVM library 1800.2-2020.3.1, the base classes the testbench extends
 
 ## Verification Approach
 
@@ -192,25 +196,6 @@ Each instruction group gets its own testbench and test program. Each testbench c
 The problem with `vvp` is that it outputs an exit code of 0, even when the test fails. The fix was to add `tee <name>.log && grep -q "ALL TEST PASSED" <name>.log`, where `tee` will save the outputs and output into the log and `grep` checks if the output string is passing. I tested this with `test_stall1`, where I made a failing test without the added `tee <name>.log && grep -q "ALL TEST PASSED" <name>.log`, which revealed an exit code of 0, even though the test failed. But when I added the `tee <name>.log && grep -q "ALL TEST PASSED" <name>.log`, `grep` exits with 1, while `make` exits with 2. After checking this, I restored  `test_stall1` to a passing test and found that with the new added check, it outputted 0. Thus, the extra check prevents hidden errors from occurring.
 
 **Fault injection**. A test that has never failed proves nothing, so each new test is checked by breaking one path in the RTL, confirming the test fails with the predicted value, and restoring it with `git checkout`. This found two gaps: the first one-gap load test exercised only forwarding operand A (fixed by using `add x5, x4, x4`), and `test_compute` v1 combined SLT and SRLI results with OR, which hid an SRA-acting-as-SRL bug (fixed by switching to ADD). In `test_compute` v2, SRA-as-SRL gives LEDs 1011 instead of 1100, and BLT-as-BLTU gives 0011. In `arch-test`, all 39 tests passed, so `sltu` and `sltiu` were purposely broken by changing `a < b` -> `a < (b + 5)`; exactly the 2 predicted tests failed, proving the tests can fail.
-
-
-## Known Bugs Fixed
-
-- `regfile.v`: x0 write guard existed on the read path but not the write path, so writes to x0 silently succeeded.
-
-- `imm_s`: sign-extension was 20 bits instead of 21.
-
-- ALU control: STORE's opcode wasn't covered in `alu_op_lo`, the same funct3 collision pattern that affected LOAD/SLT.
-
-- `dmem` indexing mixed `result[11:2]` and raw `result` inconsistently between read and write.
-
-- During the EX stage, I forwarded `ex_mem_result`, the previous instruction's ALU output. For LUI, that ALU output (x8 + I-immediate) is not LUI’s real result. This issue didn't affect the loads and jumps because of the flushing protecting JAL/JALR and stalling protecting loads. The fix was to forward `wb_data`, which already had the correct value. I proved that the fix worked by creating `test_lui.s` (`lui x1, 0x12345 -> addi x2, x1, 50`), which originally failed with `x2 = X` and passed with `x2 = 0x12345032`. `wb_data` also selects `dmem_rdata` for loads and `ex_mem_pc_plus4` for JAL/JALR, so forwarding is now correct for every instruction type, not just when the stall or flush happens to prevent the problem.
-
-- `alu.v` and `regfile.v` declared ports without an explicit wire. Under  `` `default_nettype none `` this is invalid, but Icarus compiled it anyway; Vivado rejected it. Added wire to every port declaration.
-
-- `ebreak` and `ecall` could halt the CPU from the ID stage even when that instruction was being flushed. A taken branch or JAL/JALR flushes the next two instructions because they are on the wrong path and should never run. I proved the bug with `test_halt_flush.s`: `blt x1, x2, jump` is taken, and the `ebreak` right after it is on the wrong path. Before the fix, that `ebreak` halted the CPU, so `addi x3, x0, 10` at `jump` never ran and the test failed with `x3 = X`. The fix adds `~flush` to the halt condition (`~flush && (is_ebreak || is_ecall)`), so a flushed `ebreak` or `ecall` can't halt the CPU. After the fix, the test passes with `x3 = 10`.
-
-- The load and store operations failed on all operations besides `lw` and `sw`, because load/store operations would output/copy the full word instead of specific bytes of the word. I proved the bug through `test_subword.s`, which had a background value `0x11223344` that helps differentiate between replacing specific bytes v.s. changing more bytes than told to. Before the fix, `sh` and `sb` would take the whole word to store and change parts of the output (ex. `0x11223344 -> 0x000000AB`, expected `0x1122AB44`  (`sb`), `0x11223344 -> 0x0000BEEF`, expected `0xBEEF3344` (`sh`)). This test also covered load operations, `lh`, `lb`, `lhu`, `lbu`, which failed at filling with the signed/unsigned bits and instead outputted the word again (ex. `0x80017F9C -> 0x80017F9C`, expected `0xFFFFFF9C` for `lb x12, 0(x6)` or `0x80017F9C -> 0x80017F9C`, expected `0x0000009C` for `lbu x13, 0(x6)`). The fix added a dependency on `id_ex_funct3[2:0]`, which decides load/store width and sign, while `result[1:0]` decides the byte lanes. The other fix was outputting the correct signed extensions for `lh`/`lb` or zero extensions for `lhu`/`lbu` to fill the upper bits of the output. After the fix, all 19 tests passed with the correct outputs.
 
 
 ### Board test: `test_compute`
@@ -247,11 +232,32 @@ Chart worked out by hand from the RV32I spec, not from simulation output. Verifi
 
 All 39 RV32I tests pass (Nov 26, 2026, commit `669a905`)
 Not covered: ecall, ebreak, misaligned access.
-A break experiemnt(`sltu` / `sltiu` broken) caused exactly the 2 predicted failure; the other 37 still passed.
-Details, how the test check themselves, and how to run them: [arch-test documentation](arch-test/README.md)
+A break experiment(`sltu` / `sltiu` broken) caused exactly the 2 predicted failures; the other 37 still passed.
+Details, how the tests check themselves, and how to run them: [arch-test documentation](arch-test/README.md)
 
 
 ### UVM
+
+
+## Known Bugs Fixed
+
+- `regfile.v`: x0 write guard existed on the read path but not the write path, so writes to x0 silently succeeded.
+
+- `imm_s`: sign-extension was 20 bits instead of 21.
+
+- ALU control: STORE's opcode wasn't covered in `alu_op_lo`, the same funct3 collision pattern that affected LOAD/SLT.
+
+- `dmem` indexing mixed `result[11:2]` and raw `result` inconsistently between read and write.
+
+- During the EX stage, I forwarded `ex_mem_result`, the previous instruction's ALU output. For LUI, that ALU output (x8 + I-immediate) is not LUI’s real result. This issue didn't affect the loads and jumps because of the flushing protecting JAL/JALR and stalling protecting loads. The fix was to forward `wb_data`, which already had the correct value. I proved that the fix worked by creating `test_lui.s` (`lui x1, 0x12345 -> addi x2, x1, 50`), which originally failed with `x2 = X` and passed with `x2 = 0x12345032`. `wb_data` also selects `dmem_rdata` for loads and `ex_mem_pc_plus4` for JAL/JALR, so forwarding is now correct for every instruction type, not just when the stall or flush happens to prevent the problem.
+
+- `alu.v` and `regfile.v` declared ports without an explicit wire. Under  `` `default_nettype none `` this is invalid, but Icarus compiled it anyway; Vivado rejected it. Added wire to every port declaration.
+
+- `ebreak` and `ecall` could halt the CPU from the ID stage even when that instruction was being flushed. A taken branch or JAL/JALR flushes the next two instructions because they are on the wrong path and should never run. I proved the bug with `test_halt_flush.s`: `blt x1, x2, jump` is taken, and the `ebreak` right after it is on the wrong path. Before the fix, that `ebreak` halted the CPU, so `addi x3, x0, 10` at `jump` never ran and the test failed with `x3 = X`. The fix adds `~flush` to the halt condition (`~flush && (is_ebreak || is_ecall)`), so a flushed `ebreak` or `ecall` can't halt the CPU. After the fix, the test passes with `x3 = 10`.
+
+- The load and store operations failed on all operations besides `lw` and `sw`, because load/store operations would output/copy the full word instead of specific bytes of the word. I proved the bug through `test_subword.s`, which had a background value `0x11223344` that helps differentiate between replacing specific bytes v.s. changing more bytes than told to. Before the fix, `sh` and `sb` would take the whole word to store and change parts of the output (ex. `0x11223344 -> 0x000000AB`, expected `0x1122AB44`  (`sb`), `0x11223344 -> 0x0000BEEF`, expected `0xBEEF3344` (`sh`)). This test also covered load operations, `lh`, `lb`, `lhu`, `lbu`, which failed at filling with the signed/unsigned bits and instead outputted the word again (ex. `0x80017F9C -> 0x80017F9C`, expected `0xFFFFFF9C` for `lb x12, 0(x6)` or `0x80017F9C -> 0x80017F9C`, expected `0x0000009C` for `lbu x13, 0(x6)`). The fix added a dependency on `id_ex_funct3[2:0]`, which decides load/store width and sign, while `result[1:0]` decides the byte lanes. The other fix was outputting the correct signed extensions for `lh`/`lb` or zero extensions for `lhu`/`lbu` to fill the upper bits of the output. After the fix, all 19 tests passed with the correct outputs.
+
+
 
 ## Scope
 
