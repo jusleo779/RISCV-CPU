@@ -12,7 +12,7 @@ Fully pipelined RV32I core with forwarding and flushing. Verified in simulation 
 | Pipeline | 5-stage, full forwarding, no load-use stall |
 | Clock | 50 MHz on Arty A7-100T (WNS 2.694 ns) |
 | Hardware | Memory-mapped switches and LEDs; `test_compute` validated on board (all 16 switch settings) |
-| Tests | 19 directed tests (`make test`) + 39 ACT4 [arch-test documentation](arch-test/README.md) + [UVM testbench documentation](uvm/README.md) (3 arch + 100 constrained-random, 103 checks), all passing |
+| Tests | 19 directed tests (`make test`) + 39 ACT4 [arch-test](arch-test/README.md) + [UVM testbench](uvm/README.md) (3 arch + 100 constrained-random, 103 checks), all passing |
 | Resources | 1650 (2.6%) LUTs, 388 (<1%) FFs, 556 (3%) LUTRAM |
 
 
