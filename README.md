@@ -164,6 +164,17 @@ Makefile                    make test and make test-<name>  targets
 constraints/
   Arty-A7-100-Master.xdc    Digilent, reference, unmodified
   riscv-cpu.xdc             project constraints
+
+uvm/
+  cpu_driver.svh            runs the specified test based on the sequence inputs
+  cpu_monitor.svh           waits for program to finish and saves the outputs of leds and registers 
+  cpu_rand_seq.svh          sets up the ticket for random switches
+  cpu_seq.svh               sets up the ticket for arch-tests
+  cpu_scoreboard.svh        compares actual value outputs and expected value outputs and reports the results
+  cpu_trans.svh             defines the fields of the tickets and holds the cpu_sequencer typedef
+  hello_test.svh            top of UVM component tree and runs the processes
+  hello_top.sv              top module that runs all the UVM simulation
+  Makefile                  UVM file compile and simulation commands
 ```
 
 ## Build and Test
@@ -227,7 +238,6 @@ Note: sw `1000` correctly shows `0000`, which looks the same as a stuck CPU. Che
 
 Chart worked out by hand from the RV32I spec, not from simulation output. Verified on the Arty A7-100T at 50 MHz: Nov 22, 2026 all 16 settings.
 
-
 ### Arch-Test
 
 All 39 RV32I tests pass (Nov 26, 2026, commit `669a905`)
@@ -237,6 +247,11 @@ Details, how the tests check themselves, and how to run them: [arch-test documen
 
 
 ### UVM
+
+A UVM testbench (Verilator 5.055 + Accellera UVM 1800.2-2020.3.1) runs 3 arch tests and 100 constrained-random switch tests on `test_compute`: 103 checks, 0 failures, 100% switch coverage, 0 assertion errors (Dec 11, 2026, commit `92bf0c0`).
+The scoreboard checks the arch signature (x1) and the random tests against a reference model of the switch chart; an SVA assertion checks that reset clears `halted`.
+Every checker was shown to fail on purpose. Removing `$signed` from BLT failed all 54 random tests with negative inputs, while the 3 arch tests still passed because they don't use BLT.
+Details, structure, and how to run it: [UVM testbench documentation](uvm/README.md)
 
 
 ## Known Bugs Fixed
