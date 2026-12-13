@@ -27,3 +27,4 @@ arch-test/hex/
 *:Zone.Identifier
 obj_dir/
 asic/
+RESTART.md
