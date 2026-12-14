@@ -12,7 +12,7 @@ Fully pipelined RV32I core with forwarding and flushing. Verified in simulation 
 | Pipeline | 5-stage, full forwarding, no load-use stall |
 | Clock | 50 MHz on Arty A7-100T (WNS 2.694 ns) |
 | Hardware | Memory-mapped switches and LEDs; `test_compute` validated on board (all 16 switch settings) |
-| Tests | 19 directed tests (`make test`) + 39 ACT4 [arch-test](arch-test/README.md) + [UVM testbench](uvm/README.md) (3 arch + 100 constrained-random, 103 checks), all passing |
+| Tests | 19 directed tests (`make test`) + 39 ACT4 [arch-test](arch-test/README.md) + [UVM testbench](uvm/README.md) (3 arch + 100 random, 103 checks), all passing |
 | Resources | 1650 (2.6%) LUTs, 388 (<1%) FFs, 556 (3%) LUTRAM |
 
 
@@ -30,7 +30,7 @@ Fully pipelined RV32I core with forwarding and flushing. Verified in simulation 
 
 **J-type:** JAL
 
-**System:** FENCE (NOP), ECALL/EBREAK(halted)
+**System:** FENCE (NOP), ECALL/EBREAK (halted)
 
 
 ## Architecture
@@ -74,9 +74,9 @@ A taken branch or jump occurs after finishing EX, but by that time the IF/ID and
 | Register File Initialization| Sentinel value `0xDEADBEEF` | A stray `0` looks like a real result; the sentinel is obviously wrong |
 | Imem Read Timing | kept the LUT RAM usage instead of BRAM  | BRAM needs a registered fetch, which breaks flush-zeroing; LUTRAM use is only ~3% |
 | Memory Map | Representation on FPGA using result's bit 31 as an identifier for leds (`0x80000000`) and switches(`0x80000004`)  | bit 31 is never set in a real memory address |
-| Clock Rate | targets 50 MHz | The critical path fails when its at 100 MHz |
+| Clock Rate | targets 50 MHz | The critical path fails when it's at 100 MHz |
 | `PC + 4` Retiming | moved `PC + 4` from MEM to EX | Shortened 100 MHz critical path by 0.41 ns |
-| Reset | 2-flip-flop synchronizer on `clk_50`, starts in reset at power-on | Prevents metastability and flip-flops leaving reset on different cycle when working with an asynchronous button |
+| Reset | 2-flip-flop synchronizer on `clk_50`, starts in reset at power-on | Prevents metastability and flip-flops leaving reset on different cycles when working with an asynchronous button |
 
 
  
@@ -91,7 +91,7 @@ ECALL and EBREAK halt happens in hardware instead of trapping. The project scope
 Note: `halted` does not fire on a `flush`
 
 ### Load/Store Timing
-Block RAM (BRAM) reads synchronously, so the data arrives one cycle after the address. If the address is left in MEM, the data would be available in WB, which requires a two-cycle stall. By presenting the address in EX, the data is available in MEM, the same as the old asynchronous design, which is what made it possible to remove the load-use stall.
+dmem is written with a synchronous read (BRAM-style), so the data arrives one cycle after the address. If the address is left in MEM, the data would be available in WB, which requires a two-cycle stall. By presenting the address in EX, the data is available in MEM, the same as the old asynchronous design, which is what made it possible to remove the load-use stall.
 
 ### Load-use Stall (removed)
  Previously, an instruction that used a load’s result immediately was stalled for one cycle. The stall was needed because EX/MEM forwarding used `ex_mem_result`, which for a load holds the address (e.g. x1(24) in `test_stall1`), not the data (99). Stalling let the load reach WB, where `mem_wb_wb_data` holds the correct value. Forwarding now uses `wb_data`, which selects `dmem_rdata` for loads, so the stall is no longer needed. Each load-use pair saves one cycle (`test_stall1`: 175 → 165 time units), and timing still passes at 50 MHz (WNS: 2.694 ns).
@@ -136,7 +136,7 @@ At 100 MHz, WNS improved from -2.771 ns to -2.358 ns, and failing endpoints drop
 ### Reset
 `reset` is set during power-on or when the reset button is pressed. On the FPGA, `reset` is activated on a push button press, which works asynchronously to `clk_50` and can cause metastability. Metastability occurs when a flip-flop’s output gets stuck between 0 and 1 when its input changes inside the setup/hold window around its clock edge, causing an unstable signal that randomly outputs 0 or 1. Additionally, the button can cause a skew, where the reset wire reaches about 350 flip-flops at slightly different times, so some flip-flops can leave reset on a different cycle than others. Preventing both requires a synchronizer with two flip-flops clocked by `clk_50`. FF1 captures the possible metastable signal allowing it to settle for a cycle before FF2 samples FF1, which sends the clean stable signal to every flip-flop on the same edge.
 
-Both flip-flops start at 1, so the CPU resets at power-on and resets two cycles later. I excluded the path from the reset pin to FF1 with `set_false_path`: the button has no timing relationship to `clk_50`, so there is nothing to check, and FF1 settles any change that lands near its clock edge. Vivado still times every path after FF1. After the change, the `reset` pin reaches one flip-flop instead of the whole CPU, the TIMING-18 warning is gone, and timed endpoints rose from 6265 to 6615: FF2 now drives the CPU's reset pins, so Vivado can check those paths. On the board, the CPU runs at power-on without a button press.
+Both flip-flops start at 1, so the CPU resets at power-on and leaves reset two cycles later. I excluded the path from the reset pin to FF1 with `set_false_path`: the button has no timing relationship to `clk_50`, so there is nothing to check, and FF1 settles any change that lands near its clock edge. Vivado still times every path after FF1. After the change, the `reset` pin reaches one flip-flop instead of the whole CPU, the TIMING-18 warning is gone, and timed endpoints rose from 6265 to 6615: FF2 now drives the CPU's reset pins, so Vivado can check those paths. On the board, the CPU runs at power-on without a button press.
 
 
 
@@ -242,13 +242,13 @@ Chart worked out by hand from the RV32I spec, not from simulation output. Verifi
 
 All 39 RV32I tests pass (Nov 26, 2026, commit `669a905`)
 Not covered: ecall, ebreak, misaligned access.
-A break experiment(`sltu` / `sltiu` broken) caused exactly the 2 predicted failures; the other 37 still passed.
+A break experiment (`sltu` / `sltiu` broken) caused exactly the 2 predicted failures; the other 37 still passed.
 Details, how the tests check themselves, and how to run them: [arch-test documentation](arch-test/README.md)
 
 
 ### UVM
 
-A UVM testbench (Verilator 5.055 + Accellera UVM 1800.2-2020.3.1) runs 3 arch tests and 100 constrained-random switch tests on `test_compute`: 103 checks, 0 failures, 100% switch coverage, 0 assertion errors (Dec 11, 2026, commit `92bf0c0`).
+A UVM testbench (Verilator 5.055 + Accellera UVM 1800.2-2020.3.1) runs 3 arch tests and 100 random switch tests on `test_compute`: 103 checks, 0 failures, 100% switch coverage, 0 assertion errors (Dec 11, 2026, commit `92bf0c0`).
 The scoreboard checks the arch signature (x1) and the random tests against a reference model of the switch chart; an SVA assertion checks that reset clears `halted`.
 Every checker was shown to fail on purpose. Removing `$signed` from BLT failed all 54 random tests with negative inputs, while the 3 arch tests still passed because they don't use BLT.
 Details, structure, and how to run it: [UVM testbench documentation](uvm/README.md)
@@ -284,7 +284,14 @@ The loads and stores are not trapped when working with addresses that are not na
 
 Hardware validation covers `test_io_loop` (switches → LEDs) and `test_compute`, where shifts, a signed compare, and a signed branch determine the LED output; all 16 switch settings were checked against a hand-derived chart.
 
+Planned, in order:
+
+1. **SystemVerilog conversion** of the RTL, re-verified with `make test`, the arch tests, and UVM before any new feature
+2. **Misaligned loads/stores**: currently rounded down to the aligned address (see Scope); arch tests for this exist
+3. **Traps**: Zicsr CSRs and machine mode, so `ecall`/`ebreak` trap instead of halting. This changes how the UVM testbench detects the end of a program
+
 Still open:
 
 - `imem` conversion to block RAM, deferred while resource usage stays low
+- UVM extensions (all 39 arch tests, per-instruction reference model, more assertions and coverage): see [UVM limitations](uvm/README.md#limitations)
 
